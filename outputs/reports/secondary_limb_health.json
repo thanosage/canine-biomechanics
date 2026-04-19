@@ -1,0 +1,171 @@
+{
+  "date": "2026-04-18",
+  "total_frames": 6030,
+  "limb_metrics": {
+    "left_front": {
+      "limb": "left_front",
+      "role": "PRIMARY compensator \u2014 highest secondary injury risk",
+      "shoulder_angle": {
+        "mean": 101.1,
+        "min": 91.8,
+        "max": 132.2,
+        "rom": 40.4,
+        "rom_pct_of_reference": 67.4,
+        "variability_pct": 4.1,
+        "frames_analyzed": 6030
+      },
+      "elbow_angle": {
+        "mean": 176.2,
+        "min": 159.7,
+        "max": 179.3,
+        "rom": 19.6,
+        "rom_pct_of_reference": 32.6,
+        "variability_pct": 0.9,
+        "frames_analyzed": 6030
+      },
+      "indicators": [
+        {
+          "type": "reduced_rom",
+          "joint": "shoulder_angle",
+          "severity": "MODERATE",
+          "detail": "shoulder_angle: ROM 40.4\u00b0 = 67% of reference 60\u00b0",
+          "risk_points": 10
+        },
+        {
+          "type": "restricted_extension",
+          "joint": "shoulder_angle",
+          "severity": "MODERATE",
+          "detail": "shoulder_angle: maximum extension 132.2\u00b0 \u2014 restricted extension",
+          "risk_points": 10
+        },
+        {
+          "type": "reduced_rom",
+          "joint": "elbow_angle",
+          "severity": "HIGH",
+          "detail": "elbow_angle: ROM 19.6\u00b0 = 33% of reference 60\u00b0",
+          "risk_points": 20
+        },
+        {
+          "type": "restricted_flexion",
+          "joint": "elbow_angle",
+          "severity": "MODERATE",
+          "detail": "elbow_angle: minimum extension 159.7\u00b0 \u2014 restricted flexion",
+          "risk_points": 12
+        }
+      ],
+      "risk_score": 52,
+      "risk_level": "HIGH"
+    },
+    "left_rear": {
+      "limb": "left_rear",
+      "role": "Secondary compensator \u2014 elevated load",
+      "stifle_angle": {
+        "mean": 175.1,
+        "min": 164.1,
+        "max": 179.0,
+        "rom": 14.9,
+        "rom_pct_of_reference": 27.1,
+        "variability_pct": 1.0,
+        "frames_analyzed": 6030
+      },
+      "hock_angle": {
+        "mean": 176.7,
+        "min": 172.3,
+        "max": 179.3,
+        "rom": 7.0,
+        "rom_pct_of_reference": 13.9,
+        "variability_pct": 0.6,
+        "frames_analyzed": 6030
+      },
+      "indicators": [
+        {
+          "type": "reduced_rom",
+          "joint": "stifle_angle",
+          "severity": "HIGH",
+          "detail": "stifle_angle: ROM 14.9\u00b0 = 27% of reference 55\u00b0",
+          "risk_points": 20
+        },
+        {
+          "type": "restricted_flexion",
+          "joint": "stifle_angle",
+          "severity": "MODERATE",
+          "detail": "stifle_angle: minimum extension 164.1\u00b0 \u2014 restricted flexion",
+          "risk_points": 12
+        },
+        {
+          "type": "reduced_rom",
+          "joint": "hock_angle",
+          "severity": "HIGH",
+          "detail": "hock_angle: ROM 7.0\u00b0 = 14% of reference 50\u00b0",
+          "risk_points": 20
+        },
+        {
+          "type": "restricted_flexion",
+          "joint": "hock_angle",
+          "severity": "MODERATE",
+          "detail": "hock_angle: minimum extension 172.3\u00b0 \u2014 restricted flexion",
+          "risk_points": 12
+        }
+      ],
+      "risk_score": 64,
+      "risk_level": "HIGH"
+    },
+    "right_rear": {
+      "limb": "right_rear",
+      "role": "Tertiary compensator \u2014 moderate elevated load",
+      "stifle_angle": {
+        "mean": 168.5,
+        "min": 131.2,
+        "max": 177.8,
+        "rom": 46.6,
+        "rom_pct_of_reference": 84.7,
+        "variability_pct": 2.6,
+        "frames_analyzed": 6030
+      },
+      "hock_angle": {
+        "mean": 176.7,
+        "min": 172.3,
+        "max": 179.3,
+        "rom": 7.0,
+        "rom_pct_of_reference": 13.9,
+        "variability_pct": 0.6,
+        "frames_analyzed": 6030
+      },
+      "indicators": [
+        {
+          "type": "restricted_flexion",
+          "joint": "stifle_angle",
+          "severity": "MODERATE",
+          "detail": "stifle_angle: minimum extension 131.2\u00b0 \u2014 restricted flexion",
+          "risk_points": 12
+        },
+        {
+          "type": "reduced_rom",
+          "joint": "hock_angle",
+          "severity": "HIGH",
+          "detail": "hock_angle: ROM 7.0\u00b0 = 14% of reference 50\u00b0",
+          "risk_points": 20
+        },
+        {
+          "type": "restricted_flexion",
+          "joint": "hock_angle",
+          "severity": "MODERATE",
+          "detail": "hock_angle: minimum extension 172.3\u00b0 \u2014 restricted flexion",
+          "risk_points": 12
+        }
+      ],
+      "risk_score": 44,
+      "risk_level": "HIGH"
+    }
+  },
+  "symmetry_findings": [
+    {
+      "comparison": "Left rear vs Right rear stifle ROM",
+      "left": 14.9,
+      "right": 46.6,
+      "asymmetry_pct": 68.0,
+      "concern": "HIGH",
+      "interpretation": "Rear limb asymmetry may indicate unilateral joint disease or compensation pattern"
+    }
+  ]
+}

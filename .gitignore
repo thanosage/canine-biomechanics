@@ -1,0 +1,10 @@
+.env
+yolov8x.pt
+.venv/
+*.pyc
+__pycache__/
+data/
+*.r3d
+*.ply
+*.mov
+.DS_Store

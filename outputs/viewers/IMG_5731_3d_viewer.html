@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Canine Biomechanics — IMG_5731.MOV</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #050810; color: #e0e8ff; font-family: 'Courier New', monospace; overflow: hidden; }
+  #canvas-container { position: fixed; inset: 0; }
+  #ui { position: fixed; top: 0; left: 0; right: 0; z-index: 10; pointer-events: none; }
+  #header { background: rgba(5,8,16,0.9); border-bottom: 1px solid #1a2840; padding: 12px 20px; display: flex; align-items: center; gap: 20px; pointer-events: all; }
+  #title { font-size: 13px; color: #4488ff; letter-spacing: 2px; text-transform: uppercase; }
+  #subject { font-size: 11px; color: #ff4444; }
+  #controls { position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; background: rgba(5,8,16,0.95); border-top: 1px solid #1a2840; padding: 12px 20px; pointer-events: all; }
+  #timeline { width: 100%; height: 4px; -webkit-appearance: none; background: #1a2840; border-radius: 2px; cursor: pointer; margin-bottom: 10px; }
+  #timeline::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; background: #4488ff; border-radius: 50%; cursor: pointer; }
+  #btn-row { display: flex; gap: 10px; align-items: center; }
+  .btn { background: #0d1525; border: 1px solid #1a2840; color: #4488ff; padding: 6px 14px; font-size: 11px; cursor: pointer; letter-spacing: 1px; font-family: 'Courier New', monospace; }
+  .btn:hover { background: #1a2840; border-color: #4488ff; }
+  .btn.active { background: #4488ff22; border-color: #4488ff; }
+  #time-display { font-size: 11px; color: #4488aa; margin-left: auto; }
+  #metrics-panel { position: fixed; right: 0; top: 60px; bottom: 70px; width: 260px; background: rgba(5,8,16,0.95); border-left: 1px solid #1a2840; padding: 16px; overflow-y: auto; z-index: 10; font-size: 11px; }
+  #metrics-panel h3 { color: #4488ff; letter-spacing: 2px; font-size: 10px; margin-bottom: 12px; text-transform: uppercase; }
+  .metric-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #0d1525; }
+  .metric-label { color: #4488aa; }
+  .metric-value { color: #e0e8ff; }
+  .metric-value.affected { color: #ff4444; }
+  .metric-value.good { color: #44ff88; }
+  #legend { position: fixed; left: 20px; top: 60px; z-index: 10; background: rgba(5,8,16,0.9); border: 1px solid #1a2840; padding: 12px; font-size: 10px; }
+  #legend h3 { color: #4488ff; letter-spacing: 2px; margin-bottom: 8px; text-transform: uppercase; font-size: 9px; }
+  .legend-item { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+  #frame-angles { position: fixed; left: 20px; bottom: 80px; z-index: 10; background: rgba(5,8,16,0.9); border: 1px solid #1a2840; padding: 12px; font-size: 10px; min-width: 200px; }
+  #frame-angles h3 { color: #4488ff; letter-spacing: 2px; margin-bottom: 8px; text-transform: uppercase; font-size: 9px; }
+  .angle-row { display: flex; justify-content: space-between; gap: 20px; padding: 2px 0; }
+  .angle-label { color: #4488aa; }
+  .angle-val { color: #e0e8ff; }
+  .angle-val.affected { color: #ff4444; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div id="ui">
+  <div id="header">
+    <div>
+      <div id="title">🐕 Canine Biomechanics Lab</div>
+      <div id="subject">Subject: Golden Retriever · Affected: RIGHT FRONT LEG · Diagnosis: Distal Radius OSA</div>
+    </div>
+    <div style="margin-left:auto; font-size:11px; color:#4488aa;">File: IMG_5731.MOV</div>
+  </div>
+</div>
+
+<div id="legend">
+  <h3>Limb Legend</h3>
+  <div class="legend-item"><div class="legend-dot" style="background:#ff4444"></div><span style="color:#ff4444">Right Front (AFFECTED)</span></div>
+  <div class="legend-item"><div class="legend-dot" style="background:#44ff88"></div><span>Left Front</span></div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ff8844"></div><span>Right Rear</span></div>
+  <div class="legend-item"><div class="legend-dot" style="background:#4488ff"></div><span>Left Rear</span></div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ffff44"></div><span>Head</span></div>
+</div>
+
+<div id="frame-angles">
+  <h3>Current Frame Angles</h3>
+  <div class="angle-row"><span class="angle-label">R. Elbow (affected)</span><span class="angle-val affected" id="ang-re">—</span></div>
+  <div class="angle-row"><span class="angle-label">L. Elbow</span><span class="angle-val" id="ang-le">—</span></div>
+  <div class="angle-row"><span class="angle-label">R. Shoulder</span><span class="angle-val affected" id="ang-rs">—</span></div>
+  <div class="angle-row"><span class="angle-label">L. Shoulder</span><span class="angle-val" id="ang-ls">—</span></div>
+  <div class="angle-row"><span class="angle-label">Spine Incl.</span><span class="angle-val" id="ang-sp">—</span></div>
+</div>
+
+<div id="metrics-panel">
+  <h3>Gait Metrics</h3>
+  <div class="metric-row"><span class="metric-label">Frames analyzed</span><span class="metric-value">26</span></div>
+  <div class="metric-row"><span class="metric-label">R. Elbow ROM</span><span class="metric-value affected">8.6°</span></div>
+  <div class="metric-row"><span class="metric-label">L. Elbow ROM</span><span class="metric-value good">4.5°</span></div>
+  <div class="metric-row"><span class="metric-label">Elbow Asymmetry</span><span class="metric-value affected">91.1%</span></div>
+  <div class="metric-row"><span class="metric-label">R. Shoulder ROM</span><span class="metric-value affected">9.1°</span></div>
+  <div class="metric-row"><span class="metric-label">L. Shoulder ROM</span><span class="metric-value good">7.4°</span></div>
+  <div class="metric-row"><span class="metric-label">Shoulder Asymmetry</span><span class="metric-value affected">23.0%</span></div>
+  <div class="metric-row"><span class="metric-label">Spine Inclination</span><span class="metric-value">173.1°</span></div>
+  <div style="margin-top:16px; padding-top:12px; border-top:1px solid #1a2840;">
+    <div style="color:#4488ff; font-size:9px; letter-spacing:2px; margin-bottom:8px; text-transform:uppercase;">Controls</div>
+    <div style="color:#4488aa; line-height:1.8;">
+      🖱 Drag to rotate<br>
+      🖱 Scroll to zoom<br>
+      🖱 Right-drag to pan<br>
+      ▶ Play/pause animation<br>
+      📐 Toggle skeleton/points
+    </div>
+  </div>
+</div>
+
+<div id="canvas-container">
+  <canvas id="canvas"></canvas>
+</div>
+
+<div id="controls">
+  <input type="range" id="timeline" min="0" max="100" value="0">
+  <div id="btn-row">
+    <button class="btn" id="btn-play">▶ PLAY</button>
+    <button class="btn active" id="btn-skeleton">SKELETON</button>
+    <button class="btn" id="btn-points">POINTS</button>
+    <button class="btn" id="btn-trails">TRAILS</button>
+    <button class="btn" id="btn-reset">RESET VIEW</button>
+    <a class="btn" id="btn-export" href="#" onclick="exportData()">⬇ EXPORT JSON</a>
+    <div id="time-display">t = 0.00s | frame 0 / 26</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const FRAMES = [{"t": 0.1834237936889423, "kps": {"snout": {"x": 0.48875, "y": 0.907962962962963, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.44171875, "y": 0.9474074074074074, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.44171875, "y": 0.9342592592592592, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.41036458333333337, "y": 0.8948148148148148, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.41036458333333337, "y": 0.8816666666666667, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.41036458333333337, "y": 0.8422222222222222, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.40409375, "y": 0.8290740740740741, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.41663541666666665, "y": 0.7948888888888889, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.41036458333333337, "y": 0.7817407407407407, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.41663541666666665, "y": 0.7501851851851852, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.41036458333333337, "y": 0.737037037037037, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.28494791666666663, "y": 0.8816666666666667, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.28494791666666663, "y": 0.8685185185185185, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.29121875, "y": 0.8290740740740741, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.28494791666666663, "y": 0.8159259259259259, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.30062500000000003, "y": 0.7843703703703704, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.2943541666666667, "y": 0.7712222222222223, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.31003125, "y": 0.7501851851851852, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.30376041666666664, "y": 0.737037037037037, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.22223958333333332, "y": 0.8816666666666667, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 165.65286702352478, "left_elbow_angle": 172.45154351160375, "right_shoulder_angle": 115.34473238342237, "left_shoulder_angle": 99.5219665817104, "right_carpus_angle": 172.45123966391174, "left_carpus_angle": 172.45123966391182, "right_stifle_angle": 168.1164139820983, "left_stifle_angle": 174.91439846997824, "spine_inclination": 174.01521639639762}}, {"t": 0.2751356905334134, "kps": {"snout": {"x": 0.7398828125, "y": 0.803611111111111, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.6525, "y": 0.8877777777777778, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.6525, "y": 0.8597222222222223, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.5942447916666667, "y": 0.7755555555555556, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.5942447916666667, "y": 0.7475, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.5942447916666667, "y": 0.6633333333333333, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.58259375, "y": 0.6352777777777778, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.6058958333333333, "y": 0.5623333333333334, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.5942447916666667, "y": 0.5342777777777777, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.6058958333333333, "y": 0.4669444444444444, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.5942447916666667, "y": 0.4388888888888889, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.3612239583333333, "y": 0.7475, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.3612239583333333, "y": 0.7194444444444444, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.372875, "y": 0.6352777777777778, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.3612239583333333, "y": 0.6072222222222222, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.3903515625, "y": 0.5398888888888889, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.37870052083333333, "y": 0.5118333333333334, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.407828125, "y": 0.4669444444444444, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.39617708333333335, "y": 0.4388888888888889, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.24471354166666665, "y": 0.7475, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 167.4921212610564, "left_elbow_angle": 173.419190085127, "right_shoulder_angle": 116.99783384164894, "left_shoulder_angle": 100.90382214172429, "right_carpus_angle": 173.41911326963307, "left_carpus_angle": 173.41911326963307, "right_stifle_angle": 169.6174800396659, "left_stifle_angle": 175.54437428402326, "spine_inclination": 173.13467171319775}}, {"t": 0.3668475873778846, "kps": {"snout": {"x": 0.7305598958333334, "y": 0.8018287037037037, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.6152083333333334, "y": 0.8867592592592592, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.6152083333333334, "y": 0.8584490740740741, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.5383072916666667, "y": 0.7735185185185185, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.5383072916666667, "y": 0.7452083333333334, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.5383072916666667, "y": 0.6602777777777777, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.5229270833333334, "y": 0.6319675925925926, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.5536875, "y": 0.5583611111111111, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.5383072916666667, "y": 0.530050925925926, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.5536875, "y": 0.4621064814814815, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.5383072916666667, "y": 0.43379629629629635, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.230703125, "y": 0.7452083333333334, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.230703125, "y": 0.7168981481481482, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.24608333333333335, "y": 0.6319675925925926, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.230703125, "y": 0.6036574074074075, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.26915364583333334, "y": 0.535712962962963, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.25377343750000003, "y": 0.5074027777777779, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.29222395833333337, "y": 0.4621064814814815, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.27684375, "y": 0.43379629629629635, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.07690104166666667, "y": 0.7452083333333334, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 163.68359260232472, "left_elbow_angle": 171.41794378173074, "right_shoulder_angle": 114.14474289458227, "left_shoulder_angle": 98.37689228270895, "right_carpus_angle": 171.41788638043764, "left_carpus_angle": 171.41788638043764, "right_stifle_angle": 166.52138918068968, "left_stifle_angle": 174.25560919910856, "spine_inclination": 174.7416268885916}}, {"t": 0.4585594842223557, "kps": {"snout": {"x": 0.95, "y": 0.689212962962963, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.8, "y": 0.8224074074074075, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.8, "y": 0.7780092592592592, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.7, "y": 0.6448148148148148, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.7, "y": 0.6004166666666666, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.7, "y": 0.4672222222222222, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.6799999999999999, "y": 0.4228240740740741, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.72, "y": 0.30738888888888893, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.7, "y": 0.2629907407407408, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.72, "y": 0.15643518518518518, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.7, "y": 0.11203703703703705, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.3, "y": 0.6004166666666666, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.3, "y": 0.5560185185185185, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.32, "y": 0.4228240740740741, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.3, "y": 0.37842592592592594, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.35, "y": 0.27187037037037043, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.32999999999999996, "y": 0.2274722222222223, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.38, "y": 0.15643518518518518, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.36, "y": 0.11203703703703705, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.09999999999999998, "y": 0.6004166666666666, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 166.44212397119165, "left_elbow_angle": 172.86747043435608, "right_shoulder_angle": 115.97970269699157, "left_shoulder_angle": 100.07031013849094, "right_carpus_angle": 172.86744218844558, "left_carpus_angle": 172.86744218844558, "right_stifle_angle": 168.75959171423506, "left_stifle_angle": 175.18487389210406, "spine_inclination": 173.66635892182433}}, {"t": 0.5502713810668268, "kps": {"snout": {"x": 0.8003255208333333, "y": 0.6508101851851852, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.6739583333333332, "y": 0.8004629629629629, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.6739583333333332, "y": 0.7505787037037037, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.5897135416666667, "y": 0.6009259259259259, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.5897135416666667, "y": 0.5510416666666667, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.5897135416666667, "y": 0.4013888888888888, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.5728645833333333, "y": 0.3515046296296296, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.6065625, "y": 0.22180555555555548, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.5897135416666667, "y": 0.17192129629629627, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.6065625, "y": 0.05219907407407409, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.5897135416666667, "y": 0.0023148148148147696, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.25273437499999996, "y": 0.5510416666666667, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.25273437499999996, "y": 0.5011574074074074, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.2695833333333333, "y": 0.3515046296296296, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.25273437499999996, "y": 0.30162037037037037, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.29485677083333334, "y": 0.1818981481481481, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.27800781249999995, "y": 0.13201388888888888, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.32013020833333333, "y": 0.05219907407407409, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.30328124999999995, "y": 0.0023148148148147696, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.08424479166666665, "y": 0.5510416666666667, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 169.81334816537398, "left_elbow_angle": 174.63988722836237, "right_shoulder_angle": 120.17388896532472, "left_shoulder_angle": 103.32516559262311, "right_carpus_angle": 174.63985728641103, "left_carpus_angle": 174.63985728641103, "right_stifle_angle": 171.52448054089123, "left_stifle_angle": 176.3509517227687, "spine_inclination": 171.57944991451149}}, {"t": 0.641983277911298, "kps": {"snout": {"x": 0.95, "y": 0.65, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.8, "y": 0.8, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.8, "y": 0.75, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.7, "y": 0.6, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.7, "y": 0.55, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.7, "y": 0.4, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.6799999999999999, "y": 0.35, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.72, "y": 0.21999999999999997, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.7, "y": 0.16999999999999993, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.72, "y": 0.050000000000000044, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.7, "y": 0.0, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.3, "y": 0.55, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.3, "y": 0.5, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.32, "y": 0.35, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.3, "y": 0.30000000000000004, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.35, "y": 0.17999999999999994, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.32999999999999996, "y": 0.13, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.38, "y": 0.050000000000000044, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.36, "y": 0.0, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.09999999999999998, "y": 0.55, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 167.94914138900594, "left_elbow_angle": 173.65966589236285, "right_shoulder_angle": 117.51199710991666, "left_shoulder_angle": 101.3099302266953, "right_carpus_angle": 173.6596407700437, "left_carpus_angle": 173.6596407700437, "right_stifle_angle": 169.9919261591205, "left_stifle_angle": 175.70239359290085, "spine_inclination": 172.8749836510982}}, {"t": 0.7336951747557692, "kps": {"snout": {"x": 0.8186328125, "y": 0.65, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.689375, "y": 0.8, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.689375, "y": 0.75, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.6032031250000001, "y": 0.6, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.6032031250000001, "y": 0.55, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.6032031250000001, "y": 0.4, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.5859687499999999, "y": 0.35, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.6204375, "y": 0.21999999999999997, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.6032031250000001, "y": 0.16999999999999993, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.6204375, "y": 0.050000000000000044, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.6032031250000001, "y": 0.0, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.25851562499999997, "y": 0.55, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.25851562499999997, "y": 0.5, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.27575, "y": 0.35, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.25851562499999997, "y": 0.30000000000000004, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.30160156250000003, "y": 0.17999999999999994, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.2843671875, "y": 0.13, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.327453125, "y": 0.050000000000000044, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.31021875, "y": 0.0, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.08617187499999995, "y": 0.55, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 169.6055959623724, "left_elbow_angle": 174.53063470403478, "right_shoulder_angle": 119.8253012971117, "left_shoulder_angle": 103.06667436905677, "right_carpus_angle": 174.5306055046763, "left_carpus_angle": 174.5306055046763, "right_stifle_angle": 171.35327894832037, "left_stifle_angle": 176.278251478587, "spine_inclination": 171.74630587563703}}, {"t": 0.8254070716002403, "kps": {"snout": {"x": 0.7943880208333334, "y": 0.65, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.6689583333333333, "y": 0.8, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.6689583333333333, "y": 0.75, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.5853385416666667, "y": 0.6, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.5853385416666667, "y": 0.55, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.5853385416666667, "y": 0.4, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.5686145833333334, "y": 0.35, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.6020625, "y": 0.21999999999999997, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.5853385416666667, "y": 0.16999999999999993, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.6020625, "y": 0.050000000000000044, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.5853385416666667, "y": 0.0, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.250859375, "y": 0.55, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.250859375, "y": 0.5, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.26758333333333334, "y": 0.35, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.250859375, "y": 0.30000000000000004, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.29266927083333333, "y": 0.17999999999999994, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.2759453125, "y": 0.13, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.3177552083333333, "y": 0.050000000000000044, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.30103125, "y": 0.0, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.08361979166666667, "y": 0.55, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 169.91180811113057, "left_elbow_angle": 174.6916672781401, "right_shoulder_angle": 120.34431848337375, "left_shoulder_angle": 103.45118029289763, "right_carpus_angle": 174.69163717969744, "left_carpus_angle": 174.69163717969744, "right_stifle_angle": 171.6056522286793, "left_stifle_angle": 176.38544316641867, "spine_inclination": 171.49803062161953}}, {"t": 0.9171189684447114, "kps": {"snout": {"x": 0.7567838541666667, "y": 0.7964814814814815, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.6372916666666667, "y": 0.8837037037037037, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.6372916666666667, "y": 0.8546296296296296, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.5576302083333333, "y": 0.7674074074074074, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.5576302083333333, "y": 0.7383333333333333, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.5576302083333333, "y": 0.6511111111111111, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.5416979166666667, "y": 0.622037037037037, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.5735625, "y": 0.5464444444444444, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.5576302083333333, "y": 0.5173703703703704, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.5735625, "y": 0.44759259259259254, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.5576302083333333, "y": 0.4185185185185185, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.238984375, "y": 0.7383333333333333, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.238984375, "y": 0.7092592592592593, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.2549166666666667, "y": 0.622037037037037, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.238984375, "y": 0.5929629629629629, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.27881510416666666, "y": 0.5231851851851852, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.2628828125, "y": 0.49411111111111117, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.30271354166666664, "y": 0.44759259259259254, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.28678125, "y": 0.4185185185185185, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.07966145833333332, "y": 0.7383333333333333, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 163.54394510440144, "left_elbow_angle": 171.34460826100022, "right_shoulder_angle": 114.07735635068735, "left_shoulder_angle": 98.30582731934489, "right_carpus_angle": 171.34455431497557, "left_carpus_angle": 171.34455431497557, "right_stifle_angle": 166.40874844273299, "left_stifle_angle": 174.20928830544807, "spine_inclination": 174.78661967040335}}, {"t": 1.0088308652891826, "kps": {"snout": {"x": 0.6924609374999999, "y": 0.8168981481481481, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.583125, "y": 0.8953703703703704, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.583125, "y": 0.869212962962963, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.510234375, "y": 0.7907407407407407, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.510234375, "y": 0.7645833333333334, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.510234375, "y": 0.6861111111111111, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.49565625, "y": 0.6599537037037038, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.5248125, "y": 0.5919444444444444, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.510234375, "y": 0.565787037037037, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.5248125, "y": 0.5030092592592592, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.510234375, "y": 0.47685185185185186, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.218671875, "y": 0.7645833333333334, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.218671875, "y": 0.7384259259259259, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.23324999999999999, "y": 0.6599537037037038, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.218671875, "y": 0.6337962962962963, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.2551171875, "y": 0.5710185185185185, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.24053906249999998, "y": 0.5448611111111111, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.276984375, "y": 0.5030092592592592, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.26240624999999995, "y": 0.47685185185185186, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.07289062499999999, "y": 0.7645833333333334, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 163.2676008577952, "left_elbow_angle": 171.19941796948504, "right_shoulder_angle": 113.95005250733739, "left_shoulder_angle": 98.16862363420194, "right_carpus_angle": 171.19935246440878, "left_carpus_angle": 171.19935246440878, "right_stifle_angle": 166.1860196054744, "left_stifle_angle": 174.11768693999693, "spine_inclination": 174.87345778419476}}, {"t": 1.1005427621336537, "kps": {"snout": {"x": 0.6860286458333333, "y": 0.6624768518518518, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.5777083333333334, "y": 0.8071296296296295, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.5777083333333334, "y": 0.758912037037037, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.5054947916666667, "y": 0.6142592592592593, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.5054947916666667, "y": 0.5660416666666667, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.5054947916666667, "y": 0.4213888888888888, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.4910520833333334, "y": 0.3731712962962963, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.5199375, "y": 0.2478055555555555, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.5054947916666667, "y": 0.19958796296296288, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.5199375, "y": 0.0838657407407406, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.5054947916666667, "y": 0.035648148148148096, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.216640625, "y": 0.5660416666666667, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.216640625, "y": 0.517824074074074, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.23108333333333334, "y": 0.3731712962962963, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.216640625, "y": 0.3249537037037037, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.25274739583333333, "y": 0.2092314814814814, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.2383046875, "y": 0.1610138888888888, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.27441145833333336, "y": 0.0838657407407406, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.25996874999999997, "y": 0.035648148148148096, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.07221354166666666, "y": 0.5660416666666667, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 170.96116364892262, "left_elbow_angle": 175.24355168025647, "right_shoulder_angle": 122.39212831732247, "left_shoulder_angle": 104.95370159378146, "right_carpus_angle": 175.24351550912257, "left_carpus_angle": 175.24351550912257, "right_stifle_angle": 172.47204732416068, "left_stifle_angle": 176.75435344103903, "spine_inclination": 170.5231591486733}}, {"t": 1.1922546589781249, "kps": {"snout": {"x": 0.68578125, "y": 0.6561574074074075, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.5775, "y": 0.8035185185185185, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.5775, "y": 0.7543981481481481, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.5053125, "y": 0.607037037037037, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.5053125, "y": 0.5579166666666666, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.5053125, "y": 0.41055555555555556, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.49087500000000006, "y": 0.36143518518518514, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.51975, "y": 0.23372222222222216, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.5053125, "y": 0.18460185185185185, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.51975, "y": 0.06671296296296303, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.5053125, "y": 0.017592592592592604, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.21656250000000002, "y": 0.5579166666666666, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.21656250000000002, "y": 0.5087962962962963, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.231, "y": 0.36143518518518514, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.21656250000000002, "y": 0.3123148148148148, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.25265625, "y": 0.194425925925926, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.23821875, "y": 0.14530555555555558, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.2743125, "y": 0.06671296296296303, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.259875, "y": 0.017592592592592604, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.07218750000000002, "y": 0.5579166666666666, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 171.12979941190372, "left_elbow_angle": 175.3322560859352, "right_shoulder_angle": 122.7648375111538, "left_shoulder_angle": 105.22603891280056, "right_carpus_angle": 175.3322205622454, "left_carpus_angle": 175.33222056224554, "right_stifle_angle": 172.61149473538146, "left_stifle_angle": 176.81387097286816, "spine_inclination": 170.34561563795495}}, {"t": 1.283966555822596, "kps": {"snout": {"x": 0.6855338541666667, "y": 0.6623148148148148, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.5772916666666666, "y": 0.807037037037037, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.5772916666666666, "y": 0.7587962962962963, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.5051302083333333, "y": 0.6140740740740741, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.5051302083333333, "y": 0.5658333333333334, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.5051302083333333, "y": 0.4211111111111111, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.4906979166666666, "y": 0.3728703703703704, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.5195624999999999, "y": 0.24744444444444436, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.5051302083333333, "y": 0.19920370370370377, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.5195624999999999, "y": 0.08342592592592601, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.5051302083333333, "y": 0.03518518518518521, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.21648437499999998, "y": 0.5658333333333334, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.21648437499999998, "y": 0.5175925925925926, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.23091666666666666, "y": 0.3728703703703704, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.21648437499999998, "y": 0.3246296296296296, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.25256510416666667, "y": 0.20885185185185184, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.23813281249999996, "y": 0.16061111111111115, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.27421354166666667, "y": 0.08342592592592601, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.25978124999999996, "y": 0.03518518518518521, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.07216145833333332, "y": 0.5658333333333334, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 170.9719715428666, "left_elbow_angle": 175.2492364915639, "right_shoulder_angle": 122.41562320555185, "left_shoulder_angle": 104.97087201593251, "right_carpus_angle": 175.2492003113962, "left_carpus_angle": 175.2492003113962, "right_stifle_angle": 172.48098276782483, "left_stifle_angle": 176.75816578238707, "spine_inclination": 170.51197325938594}}, {"t": 1.3756784526670671, "kps": {"snout": {"x": 0.6974088541666668, "y": 0.6548611111111111, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.5872916666666667, "y": 0.8027777777777778, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.5872916666666667, "y": 0.7534722222222222, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.5138802083333334, "y": 0.6055555555555555, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.5138802083333334, "y": 0.5562499999999999, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.5138802083333334, "y": 0.4083333333333333, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.4991979166666667, "y": 0.3590277777777777, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.5285625, "y": 0.23083333333333322, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.5138802083333334, "y": 0.18152777777777773, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.5285625, "y": 0.06319444444444433, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.5138802083333334, "y": 0.01388888888888884, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.220234375, "y": 0.5562499999999999, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.220234375, "y": 0.5069444444444444, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.23491666666666666, "y": 0.3590277777777777, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.220234375, "y": 0.30972222222222223, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.2569401041666667, "y": 0.19138888888888883, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.2422578125, "y": 0.14208333333333334, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.2789635416666667, "y": 0.06319444444444433, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.26428125, "y": 0.01388888888888884, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.07341145833333335, "y": 0.5562499999999999, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 171.0137644318662, "left_elbow_angle": 175.27122491555957, "right_shoulder_angle": 122.50696758287599, "left_shoulder_angle": 105.03762317318395, "right_carpus_angle": 175.27119011833142, "left_carpus_angle": 175.2711901183315, "right_stifle_angle": 172.51553916625036, "left_stifle_angle": 176.77292085027494, "spine_inclination": 170.46847737108993}}, {"t": 1.4673903495115383, "kps": {"snout": {"x": 0.95, "y": 0.654537037037037, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.8, "y": 0.8025925925925925, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.8, "y": 0.7532407407407408, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.7, "y": 0.6051851851851852, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.7, "y": 0.5558333333333334, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.7, "y": 0.4077777777777778, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.6799999999999999, "y": 0.3584259259259259, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.72, "y": 0.23011111111111116, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.7, "y": 0.1807592592592593, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.72, "y": 0.06231481481481482, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.7, "y": 0.012962962962962954, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.3, "y": 0.5558333333333334, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.3, "y": 0.5064814814814815, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.32, "y": 0.3584259259259259, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.3, "y": 0.30907407407407406, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.35, "y": 0.1906296296296296, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.32999999999999996, "y": 0.14127777777777784, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.38, "y": 0.06231481481481482, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.36, "y": 0.012962962962962954, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.09999999999999998, "y": 0.5558333333333334, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 167.79207177901594, "left_elbow_angle": 173.57708834511965, "right_shoulder_angle": 117.32992162263457, "left_shoulder_angle": 101.16702791497185, "right_carpus_angle": 173.5770628969664, "left_carpus_angle": 173.5770628969664, "right_stifle_angle": 169.8631965476574, "left_stifle_angle": 175.64815529335007, "spine_inclination": 172.9664138773329}}, {"t": 1.5591022463560094, "kps": {"snout": {"x": 0.95, "y": 0.6645833333333333, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.8, "y": 0.8083333333333333, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.8, "y": 0.7604166666666666, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.7, "y": 0.6166666666666667, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.7, "y": 0.56875, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.7, "y": 0.42499999999999993, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.6799999999999999, "y": 0.3770833333333333, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.72, "y": 0.25249999999999995, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.7, "y": 0.20458333333333334, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.72, "y": 0.08958333333333335, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.7, "y": 0.04166666666666663, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.3, "y": 0.56875, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.3, "y": 0.5208333333333333, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.32, "y": 0.3770833333333333, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.3, "y": 0.3291666666666666, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.35, "y": 0.21416666666666662, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.32999999999999996, "y": 0.16625, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.38, "y": 0.08958333333333335, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.36, "y": 0.04166666666666663, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.09999999999999998, "y": 0.56875, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 167.42933162201396, "left_elbow_angle": 173.3863910467326, "right_shoulder_angle": 116.93061889474625, "left_shoulder_angle": 100.8501023789377, "right_carpus_angle": 173.38636484633, "left_carpus_angle": 173.38636484633, "right_stifle_angle": 169.56615636049762, "left_stifle_angle": 175.52315622975044, "spine_inclination": 173.16899405064848}}, {"t": 1.6508141432004806, "kps": {"snout": {"x": 0.95, "y": 0.6563194444444445, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.8, "y": 0.803611111111111, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.8, "y": 0.7545138888888889, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.7, "y": 0.6072222222222222, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.7, "y": 0.558125, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.7, "y": 0.4108333333333334, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.6799999999999999, "y": 0.36173611111111115, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.72, "y": 0.23408333333333342, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.7, "y": 0.18498611111111107, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.72, "y": 0.06715277777777784, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.7, "y": 0.018055555555555602, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.3, "y": 0.558125, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.3, "y": 0.5090277777777779, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.32, "y": 0.36173611111111115, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.3, "y": 0.3126388888888889, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.35, "y": 0.19480555555555557, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.32999999999999996, "y": 0.14570833333333333, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.38, "y": 0.06715277777777784, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.36, "y": 0.018055555555555602, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.09999999999999998, "y": 0.558125, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 167.72924420501838, "left_elbow_angle": 173.54405813552447, "right_shoulder_angle": 117.25867520437271, "left_shoulder_angle": 101.11084909611405, "right_carpus_angle": 173.54403255705546, "left_carpus_angle": 173.54403255705552, "right_stifle_angle": 169.81172317448045, "left_stifle_angle": 175.62647898416617, "spine_inclination": 173.00234277340306}}, {"t": 1.7425260400449516, "kps": {"snout": {"x": 0.95, "y": 0.7528935185185186, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.8, "y": 0.8587962962962963, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.8, "y": 0.8234953703703703, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.7, "y": 0.7175925925925926, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.7, "y": 0.6822916666666667, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.7, "y": 0.5763888888888888, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.6799999999999999, "y": 0.541087962962963, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.72, "y": 0.4493055555555556, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.7, "y": 0.4140046296296296, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.72, "y": 0.32928240740740744, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.7, "y": 0.2939814814814815, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.3, "y": 0.6822916666666667, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.3, "y": 0.6469907407407407, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.32, "y": 0.541087962962963, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.3, "y": 0.5057870370370371, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.35, "y": 0.42106481481481484, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.32999999999999996, "y": 0.3857638888888889, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.38, "y": 0.32928240740740744, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.36, "y": 0.2939814814814815, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.09999999999999998, "y": 0.6822916666666667, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 162.99450190462946, "left_elbow_angle": 171.05611510309046, "right_shoulder_angle": 113.83177743527712, "left_shoulder_angle": 98.03723828687176, "right_carpus_angle": 171.05607973633843, "left_carpus_angle": 171.05607973633843, "right_stifle_angle": 165.96622541295008, "left_stifle_angle": 174.02775770595247, "spine_inclination": 174.95658125200208}}, {"t": 1.8342379368894228, "kps": {"snout": {"x": 0.95, "y": 0.6898611111111111, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.8, "y": 0.8227777777777778, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.8, "y": 0.7784722222222222, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.7, "y": 0.6455555555555555, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.7, "y": 0.6012500000000001, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.7, "y": 0.4683333333333334, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.6799999999999999, "y": 0.4240277777777778, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.72, "y": 0.3088333333333333, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.7, "y": 0.2645277777777778, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.72, "y": 0.15819444444444453, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.7, "y": 0.11388888888888893, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.3, "y": 0.6012500000000001, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.3, "y": 0.5569444444444445, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.32, "y": 0.4240277777777778, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.3, "y": 0.3797222222222223, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.35, "y": 0.2733888888888889, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.32999999999999996, "y": 0.2290833333333333, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.38, "y": 0.15819444444444453, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.36, "y": 0.11388888888888893, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.09999999999999998, "y": 0.6012500000000001, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 166.4140565000393, "left_elbow_angle": 172.85271840732472, "right_shoulder_angle": 115.95532262580664, "left_shoulder_angle": 100.04973698627644, "right_carpus_angle": 172.8526901032969, "left_carpus_angle": 172.8526901032969, "right_stifle_angle": 168.7367007126775, "left_stifle_angle": 175.17529820001891, "spine_inclination": 173.67946075591544}}, {"t": 1.925949833733894, "kps": {"snout": {"x": 0.95, "y": 0.65, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.8, "y": 0.8, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.8, "y": 0.75, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.7, "y": 0.6, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.7, "y": 0.55, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.7, "y": 0.4, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.6799999999999999, "y": 0.35, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.72, "y": 0.21999999999999997, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.7, "y": 0.16999999999999993, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.72, "y": 0.050000000000000044, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.7, "y": 0.0, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.3, "y": 0.55, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.3, "y": 0.5, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.32, "y": 0.35, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.3, "y": 0.30000000000000004, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.35, "y": 0.17999999999999994, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.32999999999999996, "y": 0.13, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.38, "y": 0.050000000000000044, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.36, "y": 0.0, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.09999999999999998, "y": 0.55, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 167.94914138900594, "left_elbow_angle": 173.65966589236285, "right_shoulder_angle": 117.51199710991666, "left_shoulder_angle": 101.3099302266953, "right_carpus_angle": 173.6596407700437, "left_carpus_angle": 173.6596407700437, "right_stifle_angle": 169.9919261591205, "left_stifle_angle": 175.70239359290085, "spine_inclination": 172.8749836510982}}, {"t": 2.0176617305783653, "kps": {"snout": {"x": 0.95, "y": 0.65, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.8, "y": 0.8, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.8, "y": 0.75, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.7, "y": 0.6, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.7, "y": 0.55, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.7, "y": 0.4, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.6799999999999999, "y": 0.35, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.72, "y": 0.21999999999999997, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.7, "y": 0.16999999999999993, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.72, "y": 0.050000000000000044, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.7, "y": 0.0, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.3, "y": 0.55, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.3, "y": 0.5, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.32, "y": 0.35, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.3, "y": 0.30000000000000004, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.35, "y": 0.17999999999999994, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.32999999999999996, "y": 0.13, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.38, "y": 0.050000000000000044, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.36, "y": 0.0, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.09999999999999998, "y": 0.55, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 167.94914138900594, "left_elbow_angle": 173.65966589236285, "right_shoulder_angle": 117.51199710991666, "left_shoulder_angle": 101.3099302266953, "right_carpus_angle": 173.6596407700437, "left_carpus_angle": 173.6596407700437, "right_stifle_angle": 169.9919261591205, "left_stifle_angle": 175.70239359290085, "spine_inclination": 172.8749836510982}}, {"t": 2.109373627422836, "kps": {"snout": {"x": 0.95, "y": 0.7601851851851852, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.8, "y": 0.8629629629629629, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.8, "y": 0.8287037037037037, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.7, "y": 0.7259259259259259, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.7, "y": 0.6916666666666667, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.7, "y": 0.5888888888888888, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.6799999999999999, "y": 0.5546296296296296, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.72, "y": 0.4655555555555555, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.7, "y": 0.4312962962962963, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.72, "y": 0.3490740740740741, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.7, "y": 0.31481481481481477, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.3, "y": 0.6916666666666667, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.3, "y": 0.6574074074074074, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.32, "y": 0.5546296296296296, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.3, "y": 0.5203703703703704, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.35, "y": 0.4381481481481482, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.32999999999999996, "y": 0.40388888888888885, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.38, "y": 0.3490740740740741, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.36, "y": 0.31481481481481477, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.09999999999999998, "y": 0.6916666666666667, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 162.48540580150473, "left_elbow_angle": 170.78876710505466, "right_shoulder_angle": 113.63037363633747, "left_shoulder_angle": 97.80303898904347, "right_carpus_angle": 170.78873069012104, "left_carpus_angle": 170.78873069012099, "right_stifle_angle": 165.5571236058763, "left_stifle_angle": 173.8604015345489, "spine_inclination": 175.10466933331952}}, {"t": 2.2010855242673073, "kps": {"snout": {"x": 0.95, "y": 0.7170833333333333, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.8, "y": 0.8383333333333334, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.8, "y": 0.7979166666666666, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.7, "y": 0.6766666666666666, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.7, "y": 0.63625, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.7, "y": 0.515, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.6799999999999999, "y": 0.47458333333333336, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.72, "y": 0.36949999999999994, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.7, "y": 0.3290833333333333, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.72, "y": 0.2320833333333333, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.7, "y": 0.19166666666666665, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.3, "y": 0.63625, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.3, "y": 0.5958333333333333, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.32, "y": 0.47458333333333336, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.3, "y": 0.4341666666666666, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.35, "y": 0.3371666666666666, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.32999999999999996, "y": 0.29675000000000007, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.38, "y": 0.2320833333333333, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.36, "y": 0.19166666666666665, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.09999999999999998, "y": 0.63625, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 165.12094284960793, "left_elbow_angle": 172.17316344429025, "right_shoulder_angle": 114.97004898863764, "left_shoulder_angle": 99.18335973944164, "right_carpus_angle": 172.17313246517872, "left_carpus_angle": 172.17313246517872, "right_stifle_angle": 167.684632546943, "left_stifle_angle": 174.73678250711706, "spine_inclination": 174.23032079546692}}, {"t": 2.2927974211117785, "kps": {"snout": {"x": 0.95, "y": 0.7165972222222222, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.8, "y": 0.8380555555555556, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.8, "y": 0.7975694444444444, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.7, "y": 0.6761111111111111, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.7, "y": 0.635625, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.7, "y": 0.5141666666666667, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.6799999999999999, "y": 0.47368055555555555, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.72, "y": 0.3684166666666666, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.7, "y": 0.3279305555555556, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.72, "y": 0.23076388888888888, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.7, "y": 0.19027777777777777, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.3, "y": 0.635625, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.3, "y": 0.5951388888888889, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.32, "y": 0.47368055555555555, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.3, "y": 0.43319444444444444, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.35, "y": 0.3360277777777778, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.32999999999999996, "y": 0.2955416666666666, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.38, "y": 0.23076388888888888, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.36, "y": 0.19027777777777777, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.09999999999999998, "y": 0.635625, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 165.14617692091883, "left_elbow_angle": 172.18642258486435, "right_shoulder_angle": 114.9868874302515, "left_shoulder_angle": 99.19886918050021, "right_carpus_angle": 172.1863916579072, "left_carpus_angle": 172.1863916579073, "right_stifle_angle": 167.70511363383847, "left_stifle_angle": 174.74528878476255, "spine_inclination": 174.22047431122562}}, {"t": 2.3845093179562498, "kps": {"snout": {"x": 0.95, "y": 0.7204861111111112, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.8, "y": 0.8402777777777778, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.8, "y": 0.8003472222222222, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.7, "y": 0.6805555555555556, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.7, "y": 0.640625, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.7, "y": 0.5208333333333333, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.6799999999999999, "y": 0.4809027777777778, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.72, "y": 0.3770833333333332, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.7, "y": 0.33715277777777775, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.72, "y": 0.24131944444444442, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.7, "y": 0.20138888888888884, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.3, "y": 0.640625, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.3, "y": 0.6006944444444444, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.32, "y": 0.4809027777777778, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.3, "y": 0.4409722222222222, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.35, "y": 0.3451388888888889, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.32999999999999996, "y": 0.3052083333333333, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.38, "y": 0.24131944444444442, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.36, "y": 0.20138888888888884, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.09999999999999998, "y": 0.640625, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 164.9418889395498, "left_elbow_angle": 172.07908245087847, "right_shoulder_angle": 114.85306642452949, "left_shoulder_angle": 99.07475575786404, "right_carpus_angle": 172.0790511017499, "left_carpus_angle": 172.0790511017499, "right_stifle_angle": 167.539362361907, "left_stifle_angle": 174.67648437643524, "spine_inclination": 174.2992557286712}}, {"t": 2.476221214800721, "kps": {"snout": {"x": 0.95, "y": 0.7212962962962963, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.8, "y": 0.8407407407407408, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.8, "y": 0.8009259259259259, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.7, "y": 0.6814814814814815, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.7, "y": 0.6416666666666666, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.7, "y": 0.5222222222222223, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.6799999999999999, "y": 0.4824074074074074, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.72, "y": 0.37888888888888883, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.7, "y": 0.3390740740740741, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.72, "y": 0.24351851851851847, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.7, "y": 0.20370370370370372, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.3, "y": 0.6416666666666666, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.3, "y": 0.6018518518518519, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.32, "y": 0.4824074074074074, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.3, "y": 0.44259259259259265, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.35, "y": 0.34703703703703703, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.32999999999999996, "y": 0.3072222222222223, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.38, "y": 0.24351851851851847, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.36, "y": 0.20370370370370372, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.09999999999999998, "y": 0.6416666666666666, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 164.89862377073908, "left_elbow_angle": 172.05635003536096, "right_shoulder_angle": 114.82544722774514, "left_shoulder_angle": 99.04888794157418, "right_carpus_angle": 172.0563185968393, "left_carpus_angle": 172.05631859683925, "right_stifle_angle": 167.5042757165938, "left_stifle_angle": 174.66193027599044, "spine_inclination": 174.31567125649525}}];
+const SKELETON = [["snout", "left_ear"], ["snout", "right_ear"], ["left_shoulder", "right_shoulder"], ["left_shoulder", "left_elbow"], ["left_elbow", "left_carpus"], ["left_carpus", "left_front_paw"], ["right_shoulder", "right_elbow"], ["right_elbow", "right_carpus"], ["right_carpus", "right_front_paw"], ["left_shoulder", "left_hip"], ["right_shoulder", "right_hip"], ["left_hip", "right_hip"], ["left_hip", "left_stifle"], ["left_stifle", "left_hock"], ["left_hock", "left_rear_paw"], ["right_hip", "right_stifle"], ["right_stifle", "right_hock"], ["right_hock", "right_rear_paw"], ["left_hip", "tail_base"], ["right_hip", "tail_base"]];
+const LIMB_COLORS = {"right_front": "#ff4444", "left_front": "#44ff88", "right_rear": "#ff8844", "left_rear": "#4488ff", "spine": "#ffffff", "head": "#ffff44"};
+const METRICS = {"right_elbow_range": 8.6, "left_elbow_range": 4.5, "elbow_symmetry_index": 91.1, "right_elbow_mean": 167.0, "left_elbow_mean": 173.2, "right_shoulder_range": 9.1, "left_shoulder_range": 7.4, "shoulder_symmetry_index": 23.0, "spine_mean_inclination": 173.1, "spine_variance": 2.2, "total_frames_analyzed": 26};
+
+const KEYPOINT_LIMB = {
+  right_shoulder:'right_front', right_elbow:'right_front', right_carpus:'right_front', right_front_paw:'right_front',
+  left_shoulder:'left_front', left_elbow:'left_front', left_carpus:'left_front', left_front_paw:'left_front',
+  right_hip:'right_rear', right_stifle:'right_rear', right_hock:'right_rear', right_rear_paw:'right_rear',
+  left_hip:'left_rear', left_stifle:'left_rear', left_hock:'left_rear', left_rear_paw:'left_rear',
+  snout:'head', left_ear:'head', right_ear:'head', tail_base:'spine'
+};
+
+// Scene setup
+const canvas = document.getElementById('canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setClearColor(0x050810, 1);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.001, 100);
+camera.position.set(0, 0.5, 2.5);
+camera.lookAt(0.5, 0.5, 0);
+
+// Lighting
+scene.add(new THREE.AmbientLight(0x4488ff, 0.3));
+const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+dirLight.position.set(1, 2, 1);
+scene.add(dirLight);
+
+// Grid
+const grid = new THREE.GridHelper(4, 20, 0x1a2840, 0x0d1525);
+grid.position.y = -0.1;
+scene.add(grid);
+
+// Mouse controls
+let isDragging = false, isRightDragging = false;
+let lastMouse = { x: 0, y: 0 };
+let rotation = { x: 0.3, y: -0.5 };
+let pan = { x: 0, y: 0 };
+let zoom = 2.5;
+const pivot = new THREE.Object3D();
+scene.add(pivot);
+
+canvas.addEventListener('mousedown', e => {
+  isDragging = e.button === 0;
+  isRightDragging = e.button === 2;
+  lastMouse = { x: e.clientX, y: e.clientY };
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+window.addEventListener('mouseup', () => { isDragging = false; isRightDragging = false; });
+window.addEventListener('mousemove', e => {
+  if (!isDragging && !isRightDragging) return;
+  const dx = (e.clientX - lastMouse.x) * 0.005;
+  const dy = (e.clientY - lastMouse.y) * 0.005;
+  if (isDragging) { rotation.y += dx; rotation.x += dy; }
+  if (isRightDragging) { pan.x += dx * 0.5; pan.y -= dy * 0.5; }
+  lastMouse = { x: e.clientX, y: e.clientY };
+});
+canvas.addEventListener('wheel', e => { zoom = Math.max(0.5, Math.min(8, zoom + e.deltaY * 0.002)); });
+
+// Skeleton objects
+const jointMeshes = {};
+const boneMeshes = {};
+const trailLines = {};
+const trailPositions = {};
+const MAX_TRAIL = 30;
+
+function getLimbColor(kpName) {
+  const limb = KEYPOINT_LIMB[kpName] || 'spine';
+  const hex = LIMB_COLORS[limb] || '#ffffff';
+  return new THREE.Color(hex);
+}
+
+function initSkeleton() {
+  const allKps = new Set();
+  FRAMES.forEach(f => Object.keys(f.kps).forEach(k => allKps.add(k)));
+
+  allKps.forEach(kpName => {
+    const geo = new THREE.SphereGeometry(0.012, 8, 8);
+    const mat = new THREE.MeshBasicMaterial({ color: getLimbColor(kpName) });
+    const mesh = new THREE.Mesh(geo, mat);
+    pivot.add(mesh);
+    jointMeshes[kpName] = mesh;
+
+    trailPositions[kpName] = [];
+    const trailGeo = new THREE.BufferGeometry();
+    const trailMat = new THREE.LineBasicMaterial({ color: getLimbColor(kpName), transparent: true, opacity: 0.3 });
+    const trailLine = new THREE.Line(trailGeo, trailMat);
+    pivot.add(trailLine);
+    trailLines[kpName] = trailLine;
+  });
+
+  SKELETON.forEach(([a, b]) => {
+    const key = a + '_' + b;
+    const points = [new THREE.Vector3(), new THREE.Vector3()];
+    const geo = new THREE.BufferGeometry().setFromPoints(points);
+    const mat = new THREE.LineBasicMaterial({ color: 0x2244aa, transparent: true, opacity: 0.7 });
+    const line = new THREE.Line(geo, mat);
+    pivot.add(line);
+    boneMeshes[key] = line;
+  });
+}
+
+let showSkeleton = true, showPoints = false, showTrails = false;
+let currentFrame = 0, playing = false;
+let lastTime = 0;
+
+function updateFrame(idx) {
+  if (!FRAMES.length) return;
+  idx = Math.max(0, Math.min(FRAMES.length - 1, idx));
+  currentFrame = idx;
+  const frame = FRAMES[idx];
+
+  // Update joints
+  Object.entries(frame.kps).forEach(([kpName, kp]) => {
+    const mesh = jointMeshes[kpName];
+    if (mesh) {
+      mesh.position.set(kp.x - 0.5, kp.y - 0.3, kp.z - 0.5);
+      mesh.visible = showPoints || showSkeleton;
+
+      // Trails
+      if (showTrails) {
+        trailPositions[kpName] = trailPositions[kpName] || [];
+        trailPositions[kpName].push(new THREE.Vector3(kp.x - 0.5, kp.y - 0.3, kp.z - 0.5));
+        if (trailPositions[kpName].length > MAX_TRAIL) trailPositions[kpName].shift();
+        const trailGeo = new THREE.BufferGeometry().setFromPoints(trailPositions[kpName]);
+        trailLines[kpName].geometry.dispose();
+        trailLines[kpName].geometry = trailGeo;
+        trailLines[kpName].visible = true;
+      } else {
+        if (trailLines[kpName]) trailLines[kpName].visible = false;
+      }
+    }
+  });
+
+  // Update bones
+  if (showSkeleton) {
+    SKELETON.forEach(([a, b]) => {
+      const key = a + '_' + b;
+      const line = boneMeshes[key];
+      if (!line) return;
+      const kpA = frame.kps[a];
+      const kpB = frame.kps[b];
+      if (kpA && kpB) {
+        const positions = new Float32Array([
+          kpA.x-0.5, kpA.y-0.3, kpA.z-0.5,
+          kpB.x-0.5, kpB.y-0.3, kpB.z-0.5
+        ]);
+        line.geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        line.visible = true;
+        // Color affected limb bones red
+        if ((a.includes('right') && (a.includes('shoulder') || a.includes('elbow') || a.includes('carpus') || a.includes('front'))) ||
+            (b.includes('right') && (b.includes('shoulder') || b.includes('elbow') || b.includes('carpus') || b.includes('front')))) {
+          line.material.color.set(0xff4444);
+          line.material.opacity = 0.9;
+        } else {
+          line.material.color.set(0x2244aa);
+          line.material.opacity = 0.7;
+        }
+      } else {
+        line.visible = false;
+      }
+    });
+  } else {
+    Object.values(boneMeshes).forEach(l => l.visible = false);
+  }
+
+  // Update angle display
+  const ang = frame.angles || {};
+  document.getElementById('ang-re').textContent = ang.right_elbow_angle ? ang.right_elbow_angle.toFixed(1) + '°' : '—';
+  document.getElementById('ang-le').textContent = ang.left_elbow_angle ? ang.left_elbow_angle.toFixed(1) + '°' : '—';
+  document.getElementById('ang-rs').textContent = ang.right_shoulder_angle ? ang.right_shoulder_angle.toFixed(1) + '°' : '—';
+  document.getElementById('ang-ls').textContent = ang.left_shoulder_angle ? ang.left_shoulder_angle.toFixed(1) + '°' : '—';
+  document.getElementById('ang-sp').textContent = ang.spine_inclination ? ang.spine_inclination.toFixed(1) + '°' : '—';
+
+  // Update timeline
+  document.getElementById('timeline').value = (idx / Math.max(1, FRAMES.length - 1)) * 100;
+  document.getElementById('time-display').textContent = `t = ${frame.t.toFixed(2)}s | frame ${idx} / ${FRAMES.length}`;
+}
+
+function animate(time) {
+  requestAnimationFrame(animate);
+
+  if (playing && FRAMES.length > 1) {
+    const delta = time - lastTime;
+    if (delta > 80) {
+      currentFrame = (currentFrame + 1) % FRAMES.length;
+      updateFrame(currentFrame);
+      lastTime = time;
+    }
+  }
+
+  // Camera orbit
+  const r = zoom;
+  camera.position.x = pan.x + r * Math.sin(rotation.y) * Math.cos(rotation.x);
+  camera.position.y = pan.y + r * Math.sin(rotation.x) + 0.3;
+  camera.position.z = r * Math.cos(rotation.y) * Math.cos(rotation.x);
+  camera.lookAt(pan.x + 0.0, pan.y + 0.2, 0.0);
+
+  renderer.render(scene, camera);
+}
+
+function resize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+window.addEventListener('resize', resize);
+resize();
+
+// Button handlers
+document.getElementById('btn-play').addEventListener('click', function() {
+  playing = !playing;
+  this.textContent = playing ? '⏸ PAUSE' : '▶ PLAY';
+});
+
+document.getElementById('btn-skeleton').addEventListener('click', function() {
+  showSkeleton = !showSkeleton;
+  this.classList.toggle('active', showSkeleton);
+  updateFrame(currentFrame);
+});
+
+document.getElementById('btn-points').addEventListener('click', function() {
+  showPoints = !showPoints;
+  this.classList.toggle('active', showPoints);
+  updateFrame(currentFrame);
+});
+
+document.getElementById('btn-trails').addEventListener('click', function() {
+  showTrails = !showTrails;
+  if (!showTrails) Object.keys(trailPositions).forEach(k => trailPositions[k] = []);
+  this.classList.toggle('active', showTrails);
+});
+
+document.getElementById('btn-reset').addEventListener('click', function() {
+  rotation = { x: 0.3, y: -0.5 };
+  pan = { x: 0, y: 0 };
+  zoom = 2.5;
+});
+
+document.getElementById('timeline').addEventListener('input', function() {
+  const idx = Math.round((this.value / 100) * (FRAMES.length - 1));
+  updateFrame(idx);
+});
+
+function exportData() {
+  const data = JSON.stringify({ frames: FRAMES, metrics: METRICS, skeleton: SKELETON }, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'IMG_5731_kinematics.json';
+  a.click();
+}
+
+// Init
+initSkeleton();
+if (FRAMES.length > 0) updateFrame(0);
+animate(0);
+</script>
+</body>
+</html>

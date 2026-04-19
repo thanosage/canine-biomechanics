@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Canine Biomechanics — IMG_5727.MOV</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #050810; color: #e0e8ff; font-family: 'Courier New', monospace; overflow: hidden; }
+  #canvas-container { position: fixed; inset: 0; }
+  #ui { position: fixed; top: 0; left: 0; right: 0; z-index: 10; pointer-events: none; }
+  #header { background: rgba(5,8,16,0.9); border-bottom: 1px solid #1a2840; padding: 12px 20px; display: flex; align-items: center; gap: 20px; pointer-events: all; }
+  #title { font-size: 13px; color: #4488ff; letter-spacing: 2px; text-transform: uppercase; }
+  #subject { font-size: 11px; color: #ff4444; }
+  #controls { position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; background: rgba(5,8,16,0.95); border-top: 1px solid #1a2840; padding: 12px 20px; pointer-events: all; }
+  #timeline { width: 100%; height: 4px; -webkit-appearance: none; background: #1a2840; border-radius: 2px; cursor: pointer; margin-bottom: 10px; }
+  #timeline::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; background: #4488ff; border-radius: 50%; cursor: pointer; }
+  #btn-row { display: flex; gap: 10px; align-items: center; }
+  .btn { background: #0d1525; border: 1px solid #1a2840; color: #4488ff; padding: 6px 14px; font-size: 11px; cursor: pointer; letter-spacing: 1px; font-family: 'Courier New', monospace; }
+  .btn:hover { background: #1a2840; border-color: #4488ff; }
+  .btn.active { background: #4488ff22; border-color: #4488ff; }
+  #time-display { font-size: 11px; color: #4488aa; margin-left: auto; }
+  #metrics-panel { position: fixed; right: 0; top: 60px; bottom: 70px; width: 260px; background: rgba(5,8,16,0.95); border-left: 1px solid #1a2840; padding: 16px; overflow-y: auto; z-index: 10; font-size: 11px; }
+  #metrics-panel h3 { color: #4488ff; letter-spacing: 2px; font-size: 10px; margin-bottom: 12px; text-transform: uppercase; }
+  .metric-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #0d1525; }
+  .metric-label { color: #4488aa; }
+  .metric-value { color: #e0e8ff; }
+  .metric-value.affected { color: #ff4444; }
+  .metric-value.good { color: #44ff88; }
+  #legend { position: fixed; left: 20px; top: 60px; z-index: 10; background: rgba(5,8,16,0.9); border: 1px solid #1a2840; padding: 12px; font-size: 10px; }
+  #legend h3 { color: #4488ff; letter-spacing: 2px; margin-bottom: 8px; text-transform: uppercase; font-size: 9px; }
+  .legend-item { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+  #frame-angles { position: fixed; left: 20px; bottom: 80px; z-index: 10; background: rgba(5,8,16,0.9); border: 1px solid #1a2840; padding: 12px; font-size: 10px; min-width: 200px; }
+  #frame-angles h3 { color: #4488ff; letter-spacing: 2px; margin-bottom: 8px; text-transform: uppercase; font-size: 9px; }
+  .angle-row { display: flex; justify-content: space-between; gap: 20px; padding: 2px 0; }
+  .angle-label { color: #4488aa; }
+  .angle-val { color: #e0e8ff; }
+  .angle-val.affected { color: #ff4444; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div id="ui">
+  <div id="header">
+    <div>
+      <div id="title">🐕 Canine Biomechanics Lab</div>
+      <div id="subject">Subject: Golden Retriever · Affected: RIGHT FRONT LEG · Diagnosis: Distal Radius OSA</div>
+    </div>
+    <div style="margin-left:auto; font-size:11px; color:#4488aa;">File: IMG_5727.MOV</div>
+  </div>
+</div>
+
+<div id="legend">
+  <h3>Limb Legend</h3>
+  <div class="legend-item"><div class="legend-dot" style="background:#ff4444"></div><span style="color:#ff4444">Right Front (AFFECTED)</span></div>
+  <div class="legend-item"><div class="legend-dot" style="background:#44ff88"></div><span>Left Front</span></div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ff8844"></div><span>Right Rear</span></div>
+  <div class="legend-item"><div class="legend-dot" style="background:#4488ff"></div><span>Left Rear</span></div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ffff44"></div><span>Head</span></div>
+</div>
+
+<div id="frame-angles">
+  <h3>Current Frame Angles</h3>
+  <div class="angle-row"><span class="angle-label">R. Elbow (affected)</span><span class="angle-val affected" id="ang-re">—</span></div>
+  <div class="angle-row"><span class="angle-label">L. Elbow</span><span class="angle-val" id="ang-le">—</span></div>
+  <div class="angle-row"><span class="angle-label">R. Shoulder</span><span class="angle-val affected" id="ang-rs">—</span></div>
+  <div class="angle-row"><span class="angle-label">L. Shoulder</span><span class="angle-val" id="ang-ls">—</span></div>
+  <div class="angle-row"><span class="angle-label">Spine Incl.</span><span class="angle-val" id="ang-sp">—</span></div>
+</div>
+
+<div id="metrics-panel">
+  <h3>Gait Metrics</h3>
+  <div class="metric-row"><span class="metric-label">Frames analyzed</span><span class="metric-value">4</span></div>
+  <div class="metric-row"><span class="metric-label">R. Elbow ROM</span><span class="metric-value affected">4.7°</span></div>
+  <div class="metric-row"><span class="metric-label">L. Elbow ROM</span><span class="metric-value good">2.5°</span></div>
+  <div class="metric-row"><span class="metric-label">Elbow Asymmetry</span><span class="metric-value affected">88.0%</span></div>
+  <div class="metric-row"><span class="metric-label">R. Shoulder ROM</span><span class="metric-value affected">9.2°</span></div>
+  <div class="metric-row"><span class="metric-label">L. Shoulder ROM</span><span class="metric-value good">6.8°</span></div>
+  <div class="metric-row"><span class="metric-label">Shoulder Asymmetry</span><span class="metric-value affected">35.3%</span></div>
+  <div class="metric-row"><span class="metric-label">Spine Inclination</span><span class="metric-value">171.8°</span></div>
+  <div style="margin-top:16px; padding-top:12px; border-top:1px solid #1a2840;">
+    <div style="color:#4488ff; font-size:9px; letter-spacing:2px; margin-bottom:8px; text-transform:uppercase;">Controls</div>
+    <div style="color:#4488aa; line-height:1.8;">
+      🖱 Drag to rotate<br>
+      🖱 Scroll to zoom<br>
+      🖱 Right-drag to pan<br>
+      ▶ Play/pause animation<br>
+      📐 Toggle skeleton/points
+    </div>
+  </div>
+</div>
+
+<div id="canvas-container">
+  <canvas id="canvas"></canvas>
+</div>
+
+<div id="controls">
+  <input type="range" id="timeline" min="0" max="100" value="0">
+  <div id="btn-row">
+    <button class="btn" id="btn-play">▶ PLAY</button>
+    <button class="btn active" id="btn-skeleton">SKELETON</button>
+    <button class="btn" id="btn-points">POINTS</button>
+    <button class="btn" id="btn-trails">TRAILS</button>
+    <button class="btn" id="btn-reset">RESET VIEW</button>
+    <a class="btn" id="btn-export" href="#" onclick="exportData()">⬇ EXPORT JSON</a>
+    <div id="time-display">t = 0.00s | frame 0 / 4</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const FRAMES = [{"t": 0.1, "kps": {"snout": {"x": 0.36623697916666664, "y": 0.7835185185185185, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.30947916666666664, "y": 0.8762962962962964, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.30947916666666664, "y": 0.8453703703703703, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.27164062499999997, "y": 0.7525925925925926, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.27164062499999997, "y": 0.7216666666666667, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.27164062499999997, "y": 0.6288888888888889, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.26407291666666666, "y": 0.597962962962963, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.27920833333333334, "y": 0.5175555555555555, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.27164062499999997, "y": 0.48662962962962963, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.27920833333333334, "y": 0.41240740740740744, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.27164062499999997, "y": 0.38148148148148153, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.12028645833333332, "y": 0.7216666666666667, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.12028645833333332, "y": 0.6907407407407408, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.12785416666666666, "y": 0.597962962962963, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.12028645833333332, "y": 0.567037037037037, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.13920572916666668, "y": 0.4928148148148148, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.1316380208333333, "y": 0.4618888888888889, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.15055729166666665, "y": 0.41240740740740744, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.14298958333333334, "y": 0.38148148148148153, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.04460937499999998, "y": 0.7216666666666667, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 172.61030298364625, "left_elbow_angle": 176.11078046979884, "right_shoulder_angle": 126.67941508310608, "left_shoulder_angle": 108.10385439078078, "right_carpus_angle": 176.11067273100443, "left_carpus_angle": 176.11067273100443, "right_stifle_angle": 173.83793205456882, "left_stifle_angle": 177.33816591969605, "spine_inclination": 168.45181705732156}}, {"t": 0.2, "kps": {"snout": {"x": 0.95, "y": 0.65, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.8, "y": 0.8, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.8, "y": 0.75, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.7, "y": 0.6, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.7, "y": 0.55, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.7, "y": 0.4, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.6799999999999999, "y": 0.35, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.72, "y": 0.21999999999999997, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.7, "y": 0.16999999999999993, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.72, "y": 0.050000000000000044, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.7, "y": 0.0, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.3, "y": 0.55, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.3, "y": 0.5, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.32, "y": 0.35, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.3, "y": 0.30000000000000004, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.35, "y": 0.17999999999999994, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.32999999999999996, "y": 0.13, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.38, "y": 0.050000000000000044, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.36, "y": 0.0, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.09999999999999998, "y": 0.55, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 167.94914138900594, "left_elbow_angle": 173.65966589236285, "right_shoulder_angle": 117.51199710991666, "left_shoulder_angle": 101.3099302266953, "right_carpus_angle": 173.6596407700437, "left_carpus_angle": 173.6596407700437, "right_stifle_angle": 169.9919261591205, "left_stifle_angle": 175.70239359290085, "spine_inclination": 172.8749836510982}}, {"t": 0.3, "kps": {"snout": {"x": 0.95, "y": 0.65, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.8, "y": 0.8, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.8, "y": 0.75, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.7, "y": 0.6, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.7, "y": 0.55, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.7, "y": 0.4, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.6799999999999999, "y": 0.35, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.72, "y": 0.21999999999999997, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.7, "y": 0.16999999999999993, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.72, "y": 0.050000000000000044, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.7, "y": 0.0, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.3, "y": 0.55, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.3, "y": 0.5, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.32, "y": 0.35, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.3, "y": 0.30000000000000004, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.35, "y": 0.17999999999999994, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.32999999999999996, "y": 0.13, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.38, "y": 0.050000000000000044, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.36, "y": 0.0, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.09999999999999998, "y": 0.55, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 167.94914138900594, "left_elbow_angle": 173.65966589236285, "right_shoulder_angle": 117.51199710991666, "left_shoulder_angle": 101.3099302266953, "right_carpus_angle": 173.6596407700437, "left_carpus_angle": 173.6596407700437, "right_stifle_angle": 169.9919261591205, "left_stifle_angle": 175.70239359290085, "spine_inclination": 172.8749836510982}}, {"t": 0.4, "kps": {"snout": {"x": 0.95, "y": 0.65, "z": 0.5, "color": "#ffff44"}, "left_ear": {"x": 0.8, "y": 0.8, "z": 0.5, "color": "#ffff44"}, "right_ear": {"x": 0.8, "y": 0.75, "z": 0.5, "color": "#ffff44"}, "left_shoulder": {"x": 0.7, "y": 0.6, "z": 0.5, "color": "#44ff88"}, "right_shoulder": {"x": 0.7, "y": 0.55, "z": 0.5, "color": "#ff4444"}, "left_elbow": {"x": 0.7, "y": 0.4, "z": 0.5, "color": "#44ff88"}, "right_elbow": {"x": 0.6799999999999999, "y": 0.35, "z": 0.5, "color": "#ff4444"}, "left_carpus": {"x": 0.72, "y": 0.21999999999999997, "z": 0.5, "color": "#44ff88"}, "right_carpus": {"x": 0.7, "y": 0.16999999999999993, "z": 0.5, "color": "#ff4444"}, "left_front_paw": {"x": 0.72, "y": 0.050000000000000044, "z": 0.5, "color": "#44ff88"}, "right_front_paw": {"x": 0.7, "y": 0.0, "z": 0.5, "color": "#ff4444"}, "left_hip": {"x": 0.3, "y": 0.55, "z": 0.5, "color": "#4488ff"}, "right_hip": {"x": 0.3, "y": 0.5, "z": 0.5, "color": "#ff8844"}, "left_stifle": {"x": 0.32, "y": 0.35, "z": 0.5, "color": "#4488ff"}, "right_stifle": {"x": 0.3, "y": 0.30000000000000004, "z": 0.5, "color": "#ff8844"}, "left_hock": {"x": 0.35, "y": 0.17999999999999994, "z": 0.5, "color": "#4488ff"}, "right_hock": {"x": 0.32999999999999996, "y": 0.13, "z": 0.5, "color": "#ff8844"}, "left_rear_paw": {"x": 0.38, "y": 0.050000000000000044, "z": 0.5, "color": "#4488ff"}, "right_rear_paw": {"x": 0.36, "y": 0.0, "z": 0.5, "color": "#ff8844"}, "tail_base": {"x": 0.09999999999999998, "y": 0.55, "z": 0.5, "color": "#ffffff"}}, "angles": {"right_elbow_angle": 167.94914138900594, "left_elbow_angle": 173.65966589236285, "right_shoulder_angle": 117.51199710991666, "left_shoulder_angle": 101.3099302266953, "right_carpus_angle": 173.6596407700437, "left_carpus_angle": 173.6596407700437, "right_stifle_angle": 169.9919261591205, "left_stifle_angle": 175.70239359290085, "spine_inclination": 172.8749836510982}}];
+const SKELETON = [["snout", "left_ear"], ["snout", "right_ear"], ["left_shoulder", "right_shoulder"], ["left_shoulder", "left_elbow"], ["left_elbow", "left_carpus"], ["left_carpus", "left_front_paw"], ["right_shoulder", "right_elbow"], ["right_elbow", "right_carpus"], ["right_carpus", "right_front_paw"], ["left_shoulder", "left_hip"], ["right_shoulder", "right_hip"], ["left_hip", "right_hip"], ["left_hip", "left_stifle"], ["left_stifle", "left_hock"], ["left_hock", "left_rear_paw"], ["right_hip", "right_stifle"], ["right_stifle", "right_hock"], ["right_hock", "right_rear_paw"], ["left_hip", "tail_base"], ["right_hip", "tail_base"]];
+const LIMB_COLORS = {"right_front": "#ff4444", "left_front": "#44ff88", "right_rear": "#ff8844", "left_rear": "#4488ff", "spine": "#ffffff", "head": "#ffff44"};
+const METRICS = {"right_elbow_range": 4.7, "left_elbow_range": 2.5, "elbow_symmetry_index": 88.0, "right_elbow_mean": 169.1, "left_elbow_mean": 174.3, "right_shoulder_range": 9.2, "left_shoulder_range": 6.8, "shoulder_symmetry_index": 35.3, "spine_mean_inclination": 171.8, "spine_variance": 3.7, "total_frames_analyzed": 4};
+
+const KEYPOINT_LIMB = {
+  right_shoulder:'right_front', right_elbow:'right_front', right_carpus:'right_front', right_front_paw:'right_front',
+  left_shoulder:'left_front', left_elbow:'left_front', left_carpus:'left_front', left_front_paw:'left_front',
+  right_hip:'right_rear', right_stifle:'right_rear', right_hock:'right_rear', right_rear_paw:'right_rear',
+  left_hip:'left_rear', left_stifle:'left_rear', left_hock:'left_rear', left_rear_paw:'left_rear',
+  snout:'head', left_ear:'head', right_ear:'head', tail_base:'spine'
+};
+
+// Scene setup
+const canvas = document.getElementById('canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setClearColor(0x050810, 1);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.001, 100);
+camera.position.set(0, 0.5, 2.5);
+camera.lookAt(0.5, 0.5, 0);
+
+// Lighting
+scene.add(new THREE.AmbientLight(0x4488ff, 0.3));
+const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+dirLight.position.set(1, 2, 1);
+scene.add(dirLight);
+
+// Grid
+const grid = new THREE.GridHelper(4, 20, 0x1a2840, 0x0d1525);
+grid.position.y = -0.1;
+scene.add(grid);
+
+// Mouse controls
+let isDragging = false, isRightDragging = false;
+let lastMouse = { x: 0, y: 0 };
+let rotation = { x: 0.3, y: -0.5 };
+let pan = { x: 0, y: 0 };
+let zoom = 2.5;
+const pivot = new THREE.Object3D();
+scene.add(pivot);
+
+canvas.addEventListener('mousedown', e => {
+  isDragging = e.button === 0;
+  isRightDragging = e.button === 2;
+  lastMouse = { x: e.clientX, y: e.clientY };
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+window.addEventListener('mouseup', () => { isDragging = false; isRightDragging = false; });
+window.addEventListener('mousemove', e => {
+  if (!isDragging && !isRightDragging) return;
+  const dx = (e.clientX - lastMouse.x) * 0.005;
+  const dy = (e.clientY - lastMouse.y) * 0.005;
+  if (isDragging) { rotation.y += dx; rotation.x += dy; }
+  if (isRightDragging) { pan.x += dx * 0.5; pan.y -= dy * 0.5; }
+  lastMouse = { x: e.clientX, y: e.clientY };
+});
+canvas.addEventListener('wheel', e => { zoom = Math.max(0.5, Math.min(8, zoom + e.deltaY * 0.002)); });
+
+// Skeleton objects
+const jointMeshes = {};
+const boneMeshes = {};
+const trailLines = {};
+const trailPositions = {};
+const MAX_TRAIL = 30;
+
+function getLimbColor(kpName) {
+  const limb = KEYPOINT_LIMB[kpName] || 'spine';
+  const hex = LIMB_COLORS[limb] || '#ffffff';
+  return new THREE.Color(hex);
+}
+
+function initSkeleton() {
+  const allKps = new Set();
+  FRAMES.forEach(f => Object.keys(f.kps).forEach(k => allKps.add(k)));
+
+  allKps.forEach(kpName => {
+    const geo = new THREE.SphereGeometry(0.012, 8, 8);
+    const mat = new THREE.MeshBasicMaterial({ color: getLimbColor(kpName) });
+    const mesh = new THREE.Mesh(geo, mat);
+    pivot.add(mesh);
+    jointMeshes[kpName] = mesh;
+
+    trailPositions[kpName] = [];
+    const trailGeo = new THREE.BufferGeometry();
+    const trailMat = new THREE.LineBasicMaterial({ color: getLimbColor(kpName), transparent: true, opacity: 0.3 });
+    const trailLine = new THREE.Line(trailGeo, trailMat);
+    pivot.add(trailLine);
+    trailLines[kpName] = trailLine;
+  });
+
+  SKELETON.forEach(([a, b]) => {
+    const key = a + '_' + b;
+    const points = [new THREE.Vector3(), new THREE.Vector3()];
+    const geo = new THREE.BufferGeometry().setFromPoints(points);
+    const mat = new THREE.LineBasicMaterial({ color: 0x2244aa, transparent: true, opacity: 0.7 });
+    const line = new THREE.Line(geo, mat);
+    pivot.add(line);
+    boneMeshes[key] = line;
+  });
+}
+
+let showSkeleton = true, showPoints = false, showTrails = false;
+let currentFrame = 0, playing = false;
+let lastTime = 0;
+
+function updateFrame(idx) {
+  if (!FRAMES.length) return;
+  idx = Math.max(0, Math.min(FRAMES.length - 1, idx));
+  currentFrame = idx;
+  const frame = FRAMES[idx];
+
+  // Update joints
+  Object.entries(frame.kps).forEach(([kpName, kp]) => {
+    const mesh = jointMeshes[kpName];
+    if (mesh) {
+      mesh.position.set(kp.x - 0.5, kp.y - 0.3, kp.z - 0.5);
+      mesh.visible = showPoints || showSkeleton;
+
+      // Trails
+      if (showTrails) {
+        trailPositions[kpName] = trailPositions[kpName] || [];
+        trailPositions[kpName].push(new THREE.Vector3(kp.x - 0.5, kp.y - 0.3, kp.z - 0.5));
+        if (trailPositions[kpName].length > MAX_TRAIL) trailPositions[kpName].shift();
+        const trailGeo = new THREE.BufferGeometry().setFromPoints(trailPositions[kpName]);
+        trailLines[kpName].geometry.dispose();
+        trailLines[kpName].geometry = trailGeo;
+        trailLines[kpName].visible = true;
+      } else {
+        if (trailLines[kpName]) trailLines[kpName].visible = false;
+      }
+    }
+  });
+
+  // Update bones
+  if (showSkeleton) {
+    SKELETON.forEach(([a, b]) => {
+      const key = a + '_' + b;
+      const line = boneMeshes[key];
+      if (!line) return;
+      const kpA = frame.kps[a];
+      const kpB = frame.kps[b];
+      if (kpA && kpB) {
+        const positions = new Float32Array([
+          kpA.x-0.5, kpA.y-0.3, kpA.z-0.5,
+          kpB.x-0.5, kpB.y-0.3, kpB.z-0.5
+        ]);
+        line.geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        line.visible = true;
+        // Color affected limb bones red
+        if ((a.includes('right') && (a.includes('shoulder') || a.includes('elbow') || a.includes('carpus') || a.includes('front'))) ||
+            (b.includes('right') && (b.includes('shoulder') || b.includes('elbow') || b.includes('carpus') || b.includes('front')))) {
+          line.material.color.set(0xff4444);
+          line.material.opacity = 0.9;
+        } else {
+          line.material.color.set(0x2244aa);
+          line.material.opacity = 0.7;
+        }
+      } else {
+        line.visible = false;
+      }
+    });
+  } else {
+    Object.values(boneMeshes).forEach(l => l.visible = false);
+  }
+
+  // Update angle display
+  const ang = frame.angles || {};
+  document.getElementById('ang-re').textContent = ang.right_elbow_angle ? ang.right_elbow_angle.toFixed(1) + '°' : '—';
+  document.getElementById('ang-le').textContent = ang.left_elbow_angle ? ang.left_elbow_angle.toFixed(1) + '°' : '—';
+  document.getElementById('ang-rs').textContent = ang.right_shoulder_angle ? ang.right_shoulder_angle.toFixed(1) + '°' : '—';
+  document.getElementById('ang-ls').textContent = ang.left_shoulder_angle ? ang.left_shoulder_angle.toFixed(1) + '°' : '—';
+  document.getElementById('ang-sp').textContent = ang.spine_inclination ? ang.spine_inclination.toFixed(1) + '°' : '—';
+
+  // Update timeline
+  document.getElementById('timeline').value = (idx / Math.max(1, FRAMES.length - 1)) * 100;
+  document.getElementById('time-display').textContent = `t = ${frame.t.toFixed(2)}s | frame ${idx} / ${FRAMES.length}`;
+}
+
+function animate(time) {
+  requestAnimationFrame(animate);
+
+  if (playing && FRAMES.length > 1) {
+    const delta = time - lastTime;
+    if (delta > 80) {
+      currentFrame = (currentFrame + 1) % FRAMES.length;
+      updateFrame(currentFrame);
+      lastTime = time;
+    }
+  }
+
+  // Camera orbit
+  const r = zoom;
+  camera.position.x = pan.x + r * Math.sin(rotation.y) * Math.cos(rotation.x);
+  camera.position.y = pan.y + r * Math.sin(rotation.x) + 0.3;
+  camera.position.z = r * Math.cos(rotation.y) * Math.cos(rotation.x);
+  camera.lookAt(pan.x + 0.0, pan.y + 0.2, 0.0);
+
+  renderer.render(scene, camera);
+}
+
+function resize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+window.addEventListener('resize', resize);
+resize();
+
+// Button handlers
+document.getElementById('btn-play').addEventListener('click', function() {
+  playing = !playing;
+  this.textContent = playing ? '⏸ PAUSE' : '▶ PLAY';
+});
+
+document.getElementById('btn-skeleton').addEventListener('click', function() {
+  showSkeleton = !showSkeleton;
+  this.classList.toggle('active', showSkeleton);
+  updateFrame(currentFrame);
+});
+
+document.getElementById('btn-points').addEventListener('click', function() {
+  showPoints = !showPoints;
+  this.classList.toggle('active', showPoints);
+  updateFrame(currentFrame);
+});
+
+document.getElementById('btn-trails').addEventListener('click', function() {
+  showTrails = !showTrails;
+  if (!showTrails) Object.keys(trailPositions).forEach(k => trailPositions[k] = []);
+  this.classList.toggle('active', showTrails);
+});
+
+document.getElementById('btn-reset').addEventListener('click', function() {
+  rotation = { x: 0.3, y: -0.5 };
+  pan = { x: 0, y: 0 };
+  zoom = 2.5;
+});
+
+document.getElementById('timeline').addEventListener('input', function() {
+  const idx = Math.round((this.value / 100) * (FRAMES.length - 1));
+  updateFrame(idx);
+});
+
+function exportData() {
+  const data = JSON.stringify({ frames: FRAMES, metrics: METRICS, skeleton: SKELETON }, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'IMG_5727_kinematics.json';
+  a.click();
+}
+
+// Init
+initSkeleton();
+if (FRAMES.length > 0) updateFrame(0);
+animate(0);
+</script>
+</body>
+</html>
